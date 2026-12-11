@@ -497,10 +497,19 @@ class ZoomLevelTests(unittest.TestCase):
             function Attach() end
             function InCombatLockdown() return false end
             active, CITY_ZOOM, ZOOM_STEP = true, 4, 1.5
-            mod = { db = { maxZoom = 2 } }
+            sizeRetry, sizeTries, sizeGen, SIZE_TRIES = false, 0, nil, 10
+            -- (the next frame's timers, run by Frame())
+            timers = {}
+            C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end }
+            function Frame() local due = timers timers = {} for _, fn in ipairs(due) do fn() end return #due end
+            map = { shown = true }
+            function map:IsShown() return self.shown end
+            function KeepPadCursor(fn, ...) return fn(...) end
+            mod = { db = { maxZoom = 2 }, instanceMapGeneration = 1 }
             sc = { width = 0, height = 0, mapID = 1428 }
             function sc:GetWidth() return self.width end
             function sc:GetHeight() return self.height end
+            function sc:OnCanvasSizeChanged() ZoomLevels(self) end
             -- (Blizzard's own: a 0 px view's scale of 0 made 1)
             sc.zoomLevels, sc.baseScale = { { scale = 1, layerIndex = 1 } }, 0
         """ + fit.group(0) + levels.group(0) + "\nZoomLevels = OnCreateZoomLevels\n")
@@ -520,6 +529,29 @@ class ZoomLevelTests(unittest.TestCase):
         self.assertGreater(len(scales.split(",")), 1)
         self.assertTrue(all(float(x) > 0 for x in scales.split(",")), scales)
         self.assertGreater(base, 0)
+
+    def test_the_levels_come_once_the_view_has_a_size(self):
+        # (#738: nothing of Blizzard's laid the view out again as the window got its size, so its levels
+        # stood and the wheel was held in their range. Ours a frame on)
+        n = self.lua.execute("ZoomLevels(sc) ZoomLevels(sc) return #timers")
+        self.assertEqual(1, n)                        # (one pass asked for, not one a call)
+        self.lua.execute("sc.width, sc.height = 900, 600")
+        self.lua.execute("Frame()")
+        count, first = self.lua.execute("return #sc.zoomLevels, sc.zoomLevels[1].scale")
+        self.assertGreater(count, 1)
+        self.assertGreater(first, 0)
+        self.assertEqual(0, self.lua.execute("return Frame()"))
+
+    def test_a_view_that_never_gets_a_size_stops_asking(self):
+        runs = self.lua.execute("ZoomLevels(sc) local n = 0 while Frame() > 0 do n = n + 1 end return n")
+        self.assertEqual(10, runs)
+        self.assertEqual(1, self.lua.execute("return sc.zoomLevels[1].scale"))
+        # (the next opening has its own)
+        self.assertEqual(1, self.lua.execute("mod.instanceMapGeneration = 2 ZoomLevels(sc) return #timers"))
+
+    def test_no_pass_for_a_closed_map(self):
+        self.lua.execute("ZoomLevels(sc) map.shown = false sc.width, sc.height = 900, 600 Frame()")
+        self.assertEqual(1, self.lua.execute("return #sc.zoomLevels"))
 
 
 if __name__ == "__main__":

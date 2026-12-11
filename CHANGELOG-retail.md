@@ -1,5 +1,13 @@
 # OpenMap changelog
 
+## v0.8.18.1
+
+### Fixed
+
+- **The mouse wheel zooms the map again** (#738): when the map opened before its window had a size, v0.8.18
+  left the game's own zoom levels in place (the fix for #698), and they stayed until you changed maps, so the
+  wheel did nothing. OpenMap's levels now go in a frame later, once the window has its size.
+
 ## v0.8.18 (2026-12-11)
 
 ### New

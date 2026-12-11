@@ -1247,6 +1247,10 @@ local function PrebuildSoon()
 	C_Timer.After(3, Prebuild)
 end
 
+-- (OnCreateZoomLevels: a size pass asked for while the view had no size, how many in a row, and in which
+-- showing of the map: each opening has its own few)
+local sizeRetry, sizeTries, sizeGen, SIZE_TRIES = false, 0, nil, 10
+
 local function OnCreateZoomLevels(self)
 	if not (S.IsBuilt() and ExtrasBuilt()) then
 		-- (not while the map is closed: the game sizes the full-screen map as the screen and the UI scale are
@@ -1268,7 +1272,20 @@ local function OnCreateZoomLevels(self)
 	-- (the view no size yet: Blizzard's OnShow sets the map before the window is laid out, and levels of scale 0
 	-- had its ResetZoom stop the opening, "Scale must be > 0", #698. Blizzard's own stand; ours come with the size)
 	local fit = FitPx()
-	if not (ns.Safe.Finite(fit) and fit > 0) then return end
+	if not (ns.Safe.Finite(fit) and fit > 0) then
+		-- (and nothing of Blizzard's lays the view out again once the window has its size: its levels stood, and
+		-- the wheel was held in their range, #738. A size pass a frame on, for a few frames at most)
+		if sizeGen ~= mod.instanceMapGeneration then sizeGen, sizeTries = mod.instanceMapGeneration, 0 end
+		if not sizeRetry and sizeTries < SIZE_TRIES then
+			sizeRetry, sizeTries = true, sizeTries + 1
+			C_Timer.After(0, function()
+				sizeRetry = false
+				if map:IsShown() and active and not InCombatLockdown() then KeepPadCursor(sc.OnCanvasSizeChanged, sc) end
+			end)
+		end
+		return
+	end
+	sizeTries = 0
 	local levels = {}
 	local zoom = LeastZoom()
 	local deepest = mod.db.maxZoom * CITY_ZOOM               -- (the deepest anywhere: a city's)
