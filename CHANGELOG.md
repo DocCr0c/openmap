@@ -14,6 +14,11 @@
 - **"Find a place" clear of Leatrix Maps' buttons**: with Leatrix Maps on, the search box sits at the left of
   the map's title bar, so its clear button and Leatrix's Discovery Areas button can both be clicked (#719).
   By lightspeed3m.
+- **Icons no longer show twice for a moment** as a set of icons turns on: the icons that would cover another
+  are sorted out at once, not a few frames later (#620). By goldern.
+- **Shortest Path Forever's destination pin stays**: OpenMap no longer puts its own waypoint pin over the
+  waypoint Shortest Path Forever borrows for its guide, which made that addon hide its gold pin (#702). By
+  morwoen.
 
 ## v0.8.18 (2026-12-11)
 

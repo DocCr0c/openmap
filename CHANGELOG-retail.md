@@ -11,6 +11,8 @@
   v0.8.16 the window grew by the quest log's width as it opened and shrank back as it closed. The map now
   makes room for the log inside the window, beside it. The widening is an option, off by default: "Widen
   the window for the quest log" (the map's menu under The map, and Options).
+- **Icons no longer show twice for a moment** as a set of icons turns on: the icons that would cover another
+  are sorted out at once, not a few frames later (#620). By goldern.
 
 ## v0.8.18 (2026-12-11)
 

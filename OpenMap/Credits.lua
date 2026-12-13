@@ -58,6 +58,12 @@ ns.Credits = {
 		{ "Vettiun" },
 		{ "DocCr0c" },
 		{ "Morwoen" },
+		{ "Syntax555" },
+		{ "Litrico" },
+		{ "jakobdylanc" },
+		{ "greenkms" },
+		{ "goldern" },
+		{ "lightspeed3m" },
 	} },
 	{ L["Map art"], {
 		{ "Blizzard Entertainment", L["the map art is the game's own"] },
