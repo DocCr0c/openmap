@@ -11,6 +11,9 @@
   v0.8.16 the window grew by the quest log's width as it opened and shrank back as it closed. The map now
   makes room for the log inside the window, beside it. The widening is an option, off by default: "Widen
   the window for the quest log" (the map's menu under The map, and Options).
+- **"Find a place" clear of Leatrix Maps' buttons**: with Leatrix Maps on, the search box sits at the left of
+  the map's title bar, so its clear button and Leatrix's Discovery Areas button can both be clicked (#719).
+  By lightspeed3m.
 
 ## v0.8.18 (2026-12-11)
 
