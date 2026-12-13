@@ -1,5 +1,22 @@
 # OpenMap changelog
 
+## v0.8.19 (2026-12-13)
+
+### Fixed
+
+- **The mouse wheel zooms the map again** (#738): when the map opened before its window had a size, v0.8.18
+  left the game's own zoom levels in place (the fix for #698), and they stayed until you changed maps, so the
+  wheel did nothing. OpenMap's levels now go in a frame later, once the window has its size.
+- **The map window keeps the size you set when the quest log opens or closes**, as up to v0.8.15. Since
+  v0.8.16 the window grew by the quest log's width as it opened and shrank back as it closed. The map now
+  makes room for the log inside the window, beside it. The widening is an option, off by default: "Widen
+  the window for the quest log" (the map's menu under The map, and Options).
+- **Icons no longer show twice for a moment** as a set of icons turns on: the icons that would cover another
+  are sorted out at once, not a few frames later (#620). By goldern.
+- **Silvermoon's map stays up in the city**: a moment after the map opened on Silvermoon it went to Eversong
+  Woods, because the game's lookup answers Eversong near the city's edge. The map you're on now stays while
+  the view is on it (#728). Worked out by YJ2CS.
+
 ## v0.8.18 (2026-12-11)
 
 ### New

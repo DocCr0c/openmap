@@ -134,6 +134,9 @@ for r in table("LFGDungeons"):
     LEVELS[FINDER_NAMES.get(r["Name_lang"], r["Name_lang"])] = lv
 # The newer build supplies the IDs, encounters and Group Finder activities missing from the pinned map data.
 FOREVER_INSTANCE_BUILD = "1.60.1.70888"
+# WoW Forever's raids of December 2026 (Hyjal Summit, the Barrow Deeps): their IDs, bosses and finder levels first
+# in this build
+FOREVER_RAID_BUILD = "1.60.1.71346"
 ACTIVITIES = {}
 def add_activities(build):
     new = {}
@@ -144,6 +147,7 @@ def add_activities(build):
 if clients.NAME == "forever":      # (retail: the journal's, below)
     add_activities(BUILD)
     add_activities(FOREVER_INSTANCE_BUILD)
+    add_activities(FOREVER_RAID_BUILD)
 def activity_name(name):     # "Dire Maul (East)" -> "Dire Maul - East", as the Map table's wings are named
     name = re.sub(r" \((.+)\)$", r" - \1", name)
     name = FINDER_NAMES.get(name, name)
@@ -152,6 +156,8 @@ def activity_name(name):     # "Dire Maul (East)" -> "Dire Maul - East", as the 
 # it (the Map table gives no ghost's return point): they show on the map once ENTRANCES has one.
 FOREVER = ["The Hall of Thanes", "Ruins of Lordaeron", "Excavation Site: Wetlands", "City of Dalaran",
            "The Drowned City", "Krol'dok Stronghold", "Alcaz Prison", "Blackmaw Hold", "Shaper's Terrace"]
+# ... and its raids (#717), each also with no ghost's return point in the Map table
+FOREVER_RAIDS = ["Hyjal Summit", "The Barrow Deeps"]
 
 def forever_map_name(row):
     name = row["MapName_lang"]
@@ -181,6 +187,13 @@ ENTRANCES = {
     "Blackmaw Hold": [("map", 1447, 38.6, 33.2)],               # Azshara
     # https://consolepcgaming.com/wow-forever-shapers-terrace-entrance-guide/
     "Shaper's Terrace": [("map", 1449, 48.1, 6.1)],             # Un'Goro Crater
+    # Raids (#717). Icy Veins' entrance guides give these spots; the Barrow Deeps' third way in, behind
+    # Blackmaw Hold's last boss, is inside that dungeon, so not on the world map.
+    # https://www.icy-veins.com/wow-forever/hyjal-summit-overview
+    "Hyjal Summit": [("map", 2482, 89.8, 32.7)],                # Mount Hyjal, by Nordrassil
+    # https://www.icy-veins.com/wow-forever/barrow-deeps-overview
+    "The Barrow Deeps": [("map", 2482, 68.9, 62.5),             # Mount Hyjal, the Tainted Foothills
+                         ("map", 1452, 49.8, 47.2)],            # Winterspring, south of Lake Kel'Theril
 }
 
 def levels(mapID, name, raid):
@@ -211,12 +224,16 @@ def place(e, at):
     return e["name"] in ENTRANCES or at is not None
 forever_ids = set()
 if FOREVER_CLIENT:
-    forever_names = set(FOREVER)
+    forever_names = set(FOREVER) | set(FOREVER_RAIDS)
     maps = {forever_map_name(r): r for r in map_rows if r["InstanceType"] in ("1", "2")}
     missing = forever_names - maps.keys()
     if missing:
         maps.update({forever_map_name(r): r for r in table("Map", FOREVER_INSTANCE_BUILD)
                      if r["InstanceType"] == "1" and forever_map_name(r) in missing})
+    missing = set(FOREVER_RAIDS) - maps.keys()
+    if missing:
+        maps.update({forever_map_name(r): r for r in table("Map", FOREVER_RAID_BUILD)
+                     if r["InstanceType"] == "2" and forever_map_name(r) in missing})
     for r in map_rows:
         kind = r["InstanceType"]
         if kind not in ("1", "2") or r["CorpseMapID"] not in ("0", "1"): continue
@@ -226,11 +243,12 @@ if FOREVER_CLIENT:
         raid = kind == "2"
         for wing in WINGS.get(name, [name]):
             place(entry(int(r["ID"]), wing, raid, *levels(int(r["ID"]), wing, raid)), (int(r["CorpseMapID"]), x, y))
-    for name in FOREVER:
+    for name in FOREVER + FOREVER_RAIDS:
         if any(i["name"] == name for i in inst): continue      # (the Map table placed it already)
         r = maps.get(name)
         mapID = int(r["ID"]) if r else 0
-        e = entry(mapID, name, False, *levels(mapID, name, False))
+        raid = name in FOREVER_RAIDS
+        e = entry(mapID, name, raid, *levels(mapID, name, raid))
         if not place(e, None): unplaced.append(e)
     forever_ids = {e["id"] for e in inst + unplaced if e["id"] > 0 and e["name"] in forever_names}
 else:
@@ -270,6 +288,10 @@ bosses = {m: b for m, b in boss_lists(table("DungeonEncounter")).items() if m in
 missing_bosses = forever_ids - bosses.keys()
 if missing_bosses:
     bosses.update({m: b for m, b in boss_lists(table("DungeonEncounter", FOREVER_INSTANCE_BUILD)).items()
+                   if m in missing_bosses})
+missing_bosses = forever_ids - bosses.keys()
+if missing_bosses:
+    bosses.update({m: b for m, b in boss_lists(table("DungeonEncounter", FOREVER_RAID_BUILD)).items()
                    if m in missing_bosses})
 groups = []           # entrances within 250 yards (a spot on a zone's map: 1% of it) share a pin (Blackrock Mountain ...)
 def near(g, i):

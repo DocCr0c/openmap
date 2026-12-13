@@ -158,6 +158,7 @@ class WindowTests(unittest.TestCase):
     def test_spacer_anchoring_and_clamp_order(self):
         lua = load_window()
         apply_calls, log_calls, combat_calls, drag_calls, closed_width, open_width, saved_width = lua.execute('''
+        mod.db.widenForLog = true                   -- (the option: the window widened by the log's width)
         mod:SetupWindow(testMap)
         testMap.calls = {}
         testMap.scripts.OnShow(testMap)
@@ -204,6 +205,8 @@ class WindowTests(unittest.TestCase):
         self.assertEqual(1200, open_width)                # (the saved map's width, the log's 300 beside it)
         self.assertEqual(1020, saved_width)               # (the drag's total 1320 less the log's 300)
 
+        lua.execute("mod.db.widenForLog = false")
+
         # after /openmap reset (no place, size or scale saved), and in a battleground too: the corner still sizes
         # the window (test14's guard there made it inert; Report AFK's source was the Escape list, #472)
         for where in ("", 'function IsInInstance() return true, "pvp" end'):
@@ -247,7 +250,7 @@ class WindowTests(unittest.TestCase):
         self.assertEqual(bg[0], "")
         self.assertEqual(bg[1], ":700")
         self.assertIn("Spacer,Refit", bg[2])
-        self.assertEqual(bg[3], 1200)                         # (the saved map's 900, the log's 300 beside it)
+        self.assertEqual(bg[3], 900)                          # (the size set, the log taking its room from the map)
 
     def test_no_canvas_layout_inside_blizzards_own_sizing(self):
         # (Blizzard's quest log widening the window, SetQuestLogPanelShown's SetWidth: the size put back at once,
@@ -275,7 +278,7 @@ class WindowTests(unittest.TestCase):
         ''')
         self.assertNotIn("Spacer", inside)
         self.assertNotIn("Refit", inside)
-        self.assertEqual(1200, size)                          # (the size put back at once: the map's 900, the log's 300)
+        self.assertEqual(900, size)                           # (the size set put back at once, the log open)
         self.assertEqual("Spacer,Refit", after)
 
     def test_right_grip_and_quest_toggle_share_the_corner(self):
@@ -473,6 +476,42 @@ class BisectTests(unittest.TestCase):
         self.assertEqual(3, shown_after)
 
 
+class QuestLogWidthTests(unittest.TestCase):
+    def test_the_window_keeps_your_size_with_the_quest_log(self):
+        # (a player's report: from v0.8.16 the window shrank as the quest log closed and grew as it opened.
+        # By default it keeps the size set, as up to v0.8.15, the map laid out beside the log in it)
+        lua = load_window()
+        closed, open_, calls, again, saved = lua.execute('''
+        mod:SetupWindow(testMap)
+        testMap.scripts.OnShow(testMap)
+        testLog:Hide()
+        testMap.width, testMap.height = 900, 620
+        testMap:SetWidth(702 + 300)                 -- (Blizzard's SetQuestLogPanelShown)
+        local closed = testMap.width
+        testLog:Show()
+        testMap.calls = {}
+        testLog.scripts.OnShow(testLog)
+        local open = testMap.width
+        local calls = table.concat(testMap.calls, ",")
+        testLog:Hide()
+        testMap:SetWidth(600)                       -- (Blizzard's narrowing as it closes)
+        local again = testMap.width
+        testLog:Show()
+        local grip = RightGrip()
+        cursorX, cursorY = 500, 300
+        grip.scripts.OnMouseDown(grip)
+        cursorX, cursorY = 620, 220
+        grip.scripts.OnUpdate(grip)
+        grip.scripts.OnMouseUp(grip)
+        return closed, open, calls, again, mod.db.windowSize[1]
+        ''')
+        self.assertEqual(900, closed)
+        self.assertEqual(900, open_)                     # (not 1200: the log takes its room from the map)
+        self.assertIn("Spacer,Refit", calls)            # (the map laid out beside the log, #327)
+        self.assertEqual(900, again)
+        self.assertEqual(1020, saved)                    # (the whole window's width, the log open)
+
+
 class ZoomLevelTests(unittest.TestCase):
     """WorldMap.lua's zoom levels (OnCreateZoomLevels, after Blizzard's CreateZoomLevels), read from its source"""
 
@@ -497,10 +536,19 @@ class ZoomLevelTests(unittest.TestCase):
             function Attach() end
             function InCombatLockdown() return false end
             active, CITY_ZOOM, ZOOM_STEP = true, 4, 1.5
-            mod = { db = { maxZoom = 2 } }
+            sizeRetry, sizeTries, sizeGen, SIZE_TRIES = false, 0, nil, 10
+            -- (the next frame's timers, run by Frame())
+            timers = {}
+            C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end }
+            function Frame() local due = timers timers = {} for _, fn in ipairs(due) do fn() end return #due end
+            map = { shown = true }
+            function map:IsShown() return self.shown end
+            function KeepPadCursor(fn, ...) return fn(...) end
+            mod = { db = { maxZoom = 2 }, instanceMapGeneration = 1 }
             sc = { width = 0, height = 0, mapID = 1428 }
             function sc:GetWidth() return self.width end
             function sc:GetHeight() return self.height end
+            function sc:OnCanvasSizeChanged() ZoomLevels(self) end
             -- (Blizzard's own: a 0 px view's scale of 0 made 1)
             sc.zoomLevels, sc.baseScale = { { scale = 1, layerIndex = 1 } }, 0
         """ + fit.group(0) + levels.group(0) + "\nZoomLevels = OnCreateZoomLevels\n")
@@ -520,6 +568,29 @@ class ZoomLevelTests(unittest.TestCase):
         self.assertGreater(len(scales.split(",")), 1)
         self.assertTrue(all(float(x) > 0 for x in scales.split(",")), scales)
         self.assertGreater(base, 0)
+
+    def test_the_levels_come_once_the_view_has_a_size(self):
+        # (#738: nothing of Blizzard's laid the view out again as the window got its size, so its levels
+        # stood and the wheel was held in their range. Ours a frame on)
+        n = self.lua.execute("ZoomLevels(sc) ZoomLevels(sc) return #timers")
+        self.assertEqual(1, n)                        # (one pass asked for, not one a call)
+        self.lua.execute("sc.width, sc.height = 900, 600")
+        self.lua.execute("Frame()")
+        count, first = self.lua.execute("return #sc.zoomLevels, sc.zoomLevels[1].scale")
+        self.assertGreater(count, 1)
+        self.assertGreater(first, 0)
+        self.assertEqual(0, self.lua.execute("return Frame()"))
+
+    def test_a_view_that_never_gets_a_size_stops_asking(self):
+        runs = self.lua.execute("ZoomLevels(sc) local n = 0 while Frame() > 0 do n = n + 1 end return n")
+        self.assertEqual(10, runs)
+        self.assertEqual(1, self.lua.execute("return sc.zoomLevels[1].scale"))
+        # (the next opening has its own)
+        self.assertEqual(1, self.lua.execute("mod.instanceMapGeneration = 2 ZoomLevels(sc) return #timers"))
+
+    def test_no_pass_for_a_closed_map(self):
+        self.lua.execute("ZoomLevels(sc) map.shown = false sc.width, sc.height = 900, 600 Frame()")
+        self.assertEqual(1, self.lua.execute("return #sc.zoomLevels"))
 
 
 if __name__ == "__main__":
