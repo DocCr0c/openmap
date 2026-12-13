@@ -158,6 +158,7 @@ class WindowTests(unittest.TestCase):
     def test_spacer_anchoring_and_clamp_order(self):
         lua = load_window()
         apply_calls, log_calls, combat_calls, drag_calls, closed_width, open_width, saved_width = lua.execute('''
+        mod.db.widenForLog = true                   -- (the option: the window widened by the log's width)
         mod:SetupWindow(testMap)
         testMap.calls = {}
         testMap.scripts.OnShow(testMap)
@@ -204,6 +205,8 @@ class WindowTests(unittest.TestCase):
         self.assertEqual(1200, open_width)                # (the saved map's width, the log's 300 beside it)
         self.assertEqual(1020, saved_width)               # (the drag's total 1320 less the log's 300)
 
+        lua.execute("mod.db.widenForLog = false")
+
         # after /openmap reset (no place, size or scale saved), and in a battleground too: the corner still sizes
         # the window (test14's guard there made it inert; Report AFK's source was the Escape list, #472)
         for where in ("", 'function IsInInstance() return true, "pvp" end'):
@@ -247,7 +250,7 @@ class WindowTests(unittest.TestCase):
         self.assertEqual(bg[0], "")
         self.assertEqual(bg[1], ":700")
         self.assertIn("Spacer,Refit", bg[2])
-        self.assertEqual(bg[3], 1200)                         # (the saved map's 900, the log's 300 beside it)
+        self.assertEqual(bg[3], 900)                          # (the size set, the log taking its room from the map)
 
     def test_no_canvas_layout_inside_blizzards_own_sizing(self):
         # (Blizzard's quest log widening the window, SetQuestLogPanelShown's SetWidth: the size put back at once,
@@ -275,7 +278,7 @@ class WindowTests(unittest.TestCase):
         ''')
         self.assertNotIn("Spacer", inside)
         self.assertNotIn("Refit", inside)
-        self.assertEqual(1200, size)                          # (the size put back at once: the map's 900, the log's 300)
+        self.assertEqual(900, size)                           # (the size set put back at once, the log open)
         self.assertEqual("Spacer,Refit", after)
 
     def test_right_grip_and_quest_toggle_share_the_corner(self):
@@ -471,6 +474,42 @@ class BisectTests(unittest.TestCase):
         self.assertEqual(0, shown_on)
         self.assertEqual(0, shown_reopened)
         self.assertEqual(3, shown_after)
+
+
+class QuestLogWidthTests(unittest.TestCase):
+    def test_the_window_keeps_your_size_with_the_quest_log(self):
+        # (a player's report: from v0.8.16 the window shrank as the quest log closed and grew as it opened.
+        # By default it keeps the size set, as up to v0.8.15, the map laid out beside the log in it)
+        lua = load_window()
+        closed, open_, calls, again, saved = lua.execute('''
+        mod:SetupWindow(testMap)
+        testMap.scripts.OnShow(testMap)
+        testLog:Hide()
+        testMap.width, testMap.height = 900, 620
+        testMap:SetWidth(702 + 300)                 -- (Blizzard's SetQuestLogPanelShown)
+        local closed = testMap.width
+        testLog:Show()
+        testMap.calls = {}
+        testLog.scripts.OnShow(testLog)
+        local open = testMap.width
+        local calls = table.concat(testMap.calls, ",")
+        testLog:Hide()
+        testMap:SetWidth(600)                       -- (Blizzard's narrowing as it closes)
+        local again = testMap.width
+        testLog:Show()
+        local grip = RightGrip()
+        cursorX, cursorY = 500, 300
+        grip.scripts.OnMouseDown(grip)
+        cursorX, cursorY = 620, 220
+        grip.scripts.OnUpdate(grip)
+        grip.scripts.OnMouseUp(grip)
+        return closed, open, calls, again, mod.db.windowSize[1]
+        ''')
+        self.assertEqual(900, closed)
+        self.assertEqual(900, open_)                     # (not 1200: the log takes its room from the map)
+        self.assertIn("Spacer,Refit", calls)            # (the map laid out beside the log, #327)
+        self.assertEqual(900, again)
+        self.assertEqual(1020, saved)                    # (the whole window's width, the log open)
 
 
 class ZoomLevelTests(unittest.TestCase):
