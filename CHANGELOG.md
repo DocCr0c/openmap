@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### New
+
+- **The new raids' entrances on the map**: Hyjal Summit by Nordrassil on Mount Hyjal, and the Barrow Deeps
+  in Mount Hyjal's Tainted Foothills and in Winterspring, south of Lake Kel'Theril (#717, reported by D4rd0).
+  The game's tables don't place them yet: the spots are from Icy Veins' entrance guides. The Barrow Deeps'
+  third way in is inside Blackmaw Hold, behind its last boss.
+
 ### Fixed
 
 - **The mouse wheel zooms the map again** (#738): when the map opened before its window had a size, v0.8.18

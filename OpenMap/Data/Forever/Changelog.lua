@@ -4,7 +4,8 @@
 local _, ns = ...
 
 ns.MapChangelog = {
-	{ version = "Unreleased", date = "", heads = { [1] = "Fixed", }, items = {
+	{ version = "Unreleased", date = "", heads = { [1] = "New", [2] = "Fixed", }, items = {
+		"|cff6e2c0aThe new raids' entrances on the map|r: Hyjal Summit by Nordrassil on Mount Hyjal, and the Barrow Deeps in Mount Hyjal's Tainted Foothills and in Winterspring, south of Lake Kel'Theril (#717, reported by D4rd0). The game's tables don't place them yet: the spots are from Icy Veins' entrance guides. The Barrow Deeps' third way in is inside Blackmaw Hold, behind its last boss.",
 		"|cff6e2c0aThe mouse wheel zooms the map again|r (#738): when the map opened before its window had a size, v0.8.18 left the game's own zoom levels in place (the fix for #698), and they stayed until you changed maps, so the wheel did nothing. OpenMap's levels now go in a frame later, once the window has its size.",
 		"|cff6e2c0aThe map window keeps the size you set when the quest log opens or closes|r, as up to v0.8.15. Since v0.8.16 the window grew by the quest log's width as it opened and shrank back as it closed. The map now makes room for the log inside the window, beside it. The widening is an option, off by default: \"Widen the window for the quest log\" (the map's menu under The map, and Options).",
 		"|cff6e2c0a\"Find a place\" clear of Leatrix Maps' buttons|r: with Leatrix Maps on, the search box sits at the left of the map's title bar, so its clear button and Leatrix's Discovery Areas button can both be clicked (#719). By lightspeed3m.",
