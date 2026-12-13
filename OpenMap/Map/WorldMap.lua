@@ -693,6 +693,20 @@ local function PickMap(u, v, zoom, current)
 		local need = (mapID == current) and LEAVE or ENTER
 		if mapID ~= WORLD and Stitchable(mapID) and zoom >= FitZoom(mapID) * need then pick = mapID end
 	end
+	-- (the map you're on, a city in the zone picked, when the view's on it: the game's lookup can answer the zone
+	-- where the city's own rectangle holds the point, near its edge, and the city the map opened on was put down
+	-- for its zone a moment later. Silvermoon, #728 #731)
+	if pick ~= WORLD then
+		local best = ns.Safe.Call(C_Map.GetBestMapForUnit, "player")
+		if best and best ~= pick and Stitchable(best) then
+			local info = ns.Safe.Call(C_Map.GetMapInfo, best)
+			local l, r, t, b = S.Rect(best)
+			if type(info) == "table" and info.parentMapID == pick and l and l <= u and u <= r and t <= v and v <= b
+				and zoom >= FitZoom(best) * ((best == current) and LEAVE or ENTER) then
+				pick = best
+			end
+		end
+	end
 	return pick
 end
 

@@ -333,6 +333,42 @@ class ResetViewTests(unittest.TestCase):
         """)
 
 
+class PickMapTests(unittest.TestCase):
+    """WorldMap.lua's PickMap, read from its source: the map underneath the view"""
+
+    def setUp(self):
+        m = re.search(r"\nlocal function PickMap\(u, v, zoom, current\)\n.*?\nend\n", WORLDMAP, re.S)
+        assert m
+        self.lua = LuaRuntime(unpack_returned_tuples=True)
+        self.lua.execute("""
+            WORLD, ENTER, LEAVE = 947, 0.9, 0.7
+            ns = { Safe = { Call = function(fn, ...) return fn(...) end } }
+            -- (Eversong 2395 and Silvermoon 2393 in it; the game's lookup stops at the zone near the city's west edge)
+            RECT = { [2395] = { 0.80, 0.95, 0.25, 0.40 }, [2393] = { 0.89, 0.92, 0.30, 0.34 } }
+            FIT = { [2395] = 8, [2393] = 32 }
+            S = { Rect = function(id) local r = RECT[id] if r then return r[1], r[2], r[3], r[4] end end,
+                ChainAt = function(u, v)
+                    if u >= 0.895 and u <= 0.92 and v >= 0.30 and v <= 0.34 then return { 947, 13, 2537, 2395, 2393 } end
+                    return { 947, 13, 2537, 2395 }
+                end }
+            function Stitchable(id) return RECT[id] ~= nil end
+            function FitZoom(id) return FIT[id] end
+            best = 2393
+            C_Map = { GetBestMapForUnit = function() return best end,
+                GetMapInfo = function(id) return { mapID = id, parentMapID = id == 2393 and 2395 or 13 } end }
+        """ + m.group(0) + "\n_G.PickMap = PickMap\n")
+
+    def test_the_city_you_are_in_near_its_edge(self):
+        # (#728 #731: the view on Silvermoon's west side, where the game's lookup answers Eversong; you in the city)
+        self.assertEqual(2393, self.lua.eval("PickMap(0.891, 0.32, 33, 2393)"))
+        self.assertEqual(2393, self.lua.eval("PickMap(0.905, 0.32, 33, 2395)"))   # (the chain has it: as before)
+
+    def test_not_when_the_view_is_off_the_city_or_out(self):
+        self.assertEqual(2395, self.lua.eval("PickMap(0.85, 0.32, 33, 2393)"))     # (the view off the city)
+        self.assertEqual(2395, self.lua.eval("PickMap(0.891, 0.32, 20, 2393)"))    # (zoomed out of it)
+        self.assertEqual(2395, self.lua.execute("best = 2395 return PickMap(0.891, 0.32, 33, 2393)"))   # (you're not in it)
+
+
 class HighlightTests(unittest.TestCase):
     def setUp(self):
         self.lua = LuaRuntime(unpack_returned_tuples=True)

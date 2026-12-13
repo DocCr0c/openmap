@@ -13,6 +13,9 @@
   the window for the quest log" (the map's menu under The map, and Options).
 - **Icons no longer show twice for a moment** as a set of icons turns on: the icons that would cover another
   are sorted out at once, not a few frames later (#620). By goldern.
+- **Silvermoon's map stays up in the city**: a moment after the map opened on Silvermoon it went to Eversong
+  Woods, because the game's lookup answers Eversong near the city's edge. The map you're on now stays while
+  the view is on it (#728). Worked out by YJ2CS.
 
 ## v0.8.18 (2026-12-11)
 
